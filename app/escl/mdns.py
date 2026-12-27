@@ -7,6 +7,7 @@ import socket
 import threading
 from typing import TYPE_CHECKING
 
+from ..config import settings
 from ..mdns_util import Announcer
 
 if TYPE_CHECKING:
@@ -34,10 +35,11 @@ class EsclMdnsAnnouncer:
             return
 
         host = socket.gethostname()
+        scheme = "https" if settings.ssl_certfile and settings.ssl_keyfile else "http"
         txt = {
             "txtvers": "1",
             "vers": "2.0",
-            "adminurl": f"http://{host}.local:{web_port}/",
+            "adminurl": f"{scheme}://{host}.local:{web_port}/",
             "pdl": PDL,
             "UUID": str(scanner.uuid_for(scanner_id)),
             "Color": "T" if any(m.value == "color" for m in caps.modes) else "F",

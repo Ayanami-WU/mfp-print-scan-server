@@ -33,9 +33,10 @@ logger = logging.getLogger(__name__)
 # The folder with config.ini, data/, scans/, uploads/: the project folder, or
 # for the PyInstaller build (packaging/windows/mfp-server.spec) the folder of
 # the .exe — the code itself is then unpacked elsewhere and isn't writable.
-ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+PROGRAM = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ.get("MFP_HOME") or PROGRAM)
 CONFIG_PATH = Path(os.environ.get("MFP_CONFIG") or ROOT / "config.ini")
-EXAMPLE_PATH = ROOT / "config.example.ini"
+EXAMPLE_PATH = PROGRAM / "config.example.ini"
 MAIN_SECTION = "main"  # implicit section for the top-level `key = value` lines
 
 HASH_PREFIX = "pbkdf2_sha256"

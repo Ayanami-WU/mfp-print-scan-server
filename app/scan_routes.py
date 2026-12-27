@@ -12,6 +12,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .i18n import t
+from .config import settings
+from .devices import devices
 from .models import JobOut, JobStatus
 from . import quotas
 from .printing.base import PrintBackend
@@ -43,7 +45,10 @@ def create_router(print_backend: PrintBackend, scanner: ScanBackend, scans_dir: 
             scanners = await run_in_threadpool(scanner.list_scanners)
         except ScanError as exc:
             raise scan_error(exc)
-        return [{"id": s.id, "name": s.name} for s in scanners]
+        selected = next((s.id for s in scanners if s.id == settings.escl_scanner),
+                        scanners[0].id if scanners else None)
+        return [{"id": s.id, "name": s.name,
+                 "display_name": devices.scanner_name if s.id == selected else ""} for s in scanners]
 
     @router.get("/scanners/capabilities")
     async def capabilities(scanner_id: str):

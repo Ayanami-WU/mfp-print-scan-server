@@ -22,6 +22,7 @@ from starlette.requests import Request
 
 from . import auth
 from .config import ROOT, settings
+from .devices import devices
 from .escl.mdns import EsclMdnsAnnouncer
 from .escl.server import EsclScanner
 from .escl_routes import create_router as create_escl_router
@@ -116,7 +117,17 @@ if escl_scanner:
 IPP_PATHS = ("/", "/ipp", "/ipp/", "/ipp/print", "/ipp/print/", "/ipp/printer", "/ipp/printer/")
 ESCL_PREFIX = "/eSCL/"
 PUBLIC_PREFIXES = ("/static/",)
-PUBLIC_PATHS = ("/login", "/logout", "/favicon.ico")
+PUBLIC_PATHS = {"/login", "/logout", "/favicon.ico", *devices.icons}
+
+
+@app.api_route("/device-icons/{filename}", methods=["GET", "HEAD"], include_in_schema=False)
+def device_icon(filename: str):
+    image = devices.icons.get("/device-icons/" + filename)
+    if image is None:
+        raise HTTPException(status_code=404)
+    return Response(image, media_type="image/png", headers={
+        "Cache-Control": "public, max-age=86400, immutable", "X-Content-Type-Options": "nosniff",
+    })
 
 
 def _is_ipp(request: Request) -> bool:
@@ -326,6 +337,8 @@ def index(request: Request):
         "lang": current_lang.get(), "langs": LANGS, "messages": js_messages(),
         "user": user, "is_admin": user is not None and user in settings.admins,
         "base_url": _phone_url(request),
+        "printer_icon": devices.icon("printer"),
+        "scanner_icon": devices.icon("scanner"),
     })
 
 
@@ -346,7 +359,14 @@ def list_printers():
         printers = backend.list_printers()
     except PrintError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
-    return [PrinterOut(name=p.name, is_default=p.is_default) for p in printers]
+    target = settings.ipp_printer or devices.queue
+    if not target and ipp_printer and devices.printer_name:
+        try:
+            target = ipp_printer.target_printer()
+        except Exception:
+            logger.debug("Cannot resolve the IPP alias for the web UI", exc_info=True)
+    return [PrinterOut(name=p.name, is_default=p.is_default,
+                       display_name=devices.printer_name if p.name == target else "") for p in printers]
 
 
 @app.get("/api/printers/{printer_name}/options", response_model=list[PrinterOptionOut])
@@ -542,7 +562,7 @@ async def ipp_endpoint(request: Request):
         raise HTTPException(status_code=415, detail=t("err.expect_ipp"))
     host = request.headers.get("host") or f"{request.url.hostname}:{request.url.port}"
     printer_uri = f"ipp://{host}{request.url.path.rstrip('/')}"
-    more_info = f"{WEB_SCHEME}://{host.rsplit(':', 1)[0]}:{WEB_PORT}/"
+    more_info = str(request.url.replace(scheme=WEB_SCHEME, port=WEB_PORT, username=None, password=None, path="/", query=""))
     body = await request.body()
     response = await run_in_threadpool(ipp_printer.handle, body, printer_uri, more_info)
     return Response(content=response, media_type="application/ipp")

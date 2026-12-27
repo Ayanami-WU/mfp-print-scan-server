@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from .escl.server import EsclScanner
+from .config import settings
 from .scanning.base import ScanError
 
 
@@ -14,7 +15,8 @@ def create_router(scanner: EsclScanner, web_port: int) -> APIRouter:
     router = APIRouter(prefix="/eSCL")
 
     def admin_url(request: Request) -> str:
-        return f"{request.url.scheme}://{request.url.hostname}:{web_port}/"
+        scheme = "https" if settings.ssl_certfile and settings.ssl_keyfile else "http"
+        return str(request.url.replace(scheme=scheme, port=web_port, username=None, password=None, path="/", query=""))
 
     @router.get("/ScannerCapabilities")
     async def capabilities(request: Request):

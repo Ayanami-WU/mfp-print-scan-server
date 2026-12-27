@@ -7,5 +7,10 @@ scans/
 data/
 logs/
 config.ini
+device-profile.json*
+installation.json
+*.exe
+*.whl
+lan-build/
 dist/
 build/

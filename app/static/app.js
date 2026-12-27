@@ -314,7 +314,9 @@ async function loadPrinters() {
       printers.forEach((p) => {
         const opt = document.createElement("option");
         opt.value = p.name;
-        opt.textContent = p.is_default ? t("default_suffix", { name: p.name }) : p.name;
+        const label = p.display_name || p.name;
+        opt.textContent = p.is_default ? t("default_suffix", { name: label }) : label;
+        opt.title = p.name;
         if (p.is_default) opt.selected = true;
         printerSelect.appendChild(opt);
       });
@@ -352,6 +354,7 @@ async function loadPrinterOptions() {
 
       const select = document.createElement("select");
       select.id = `opt-${opt.key}`;
+      if (opt.key === "color" && opt.choices.length === 1) select.disabled = true;
       select.dataset.optionKey = opt.key;
       const preferred = opt.key in savedOptions ? savedOptions[opt.key] : opt.default;
       opt.choices.forEach((choice) => {

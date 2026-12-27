@@ -29,6 +29,7 @@ a = Analysis(
     datas=[
         (ROOT + "\\app\\static", "app\\static"),
         (ROOT + "\\app\\templates", "app\\templates"),
+        (ROOT + "\\app\\device_art", "app\\device_art"),
     ],
     hiddenimports=hiddenimports,
     excludes=["tkinter", "unittest", "pydoc_data"],

@@ -99,7 +99,8 @@ async function loadScanners() {
     data.forEach((s) => {
       const opt = document.createElement("option");
       opt.value = s.id;
-      opt.textContent = s.name;
+      opt.textContent = s.display_name || s.name;
+      opt.title = s.name;
       scannerSelect.appendChild(opt);
     });
     if (scanPrefs.scanner && data.some((s) => s.id === scanPrefs.scanner)) {

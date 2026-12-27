@@ -18,6 +18,8 @@ import socket
 import threading
 from typing import TYPE_CHECKING
 
+from ..config import settings
+from ..devices import devices
 from ..mdns_util import Announcer
 
 if TYPE_CHECKING:
@@ -54,12 +56,13 @@ class MdnsAnnouncer:
             return
 
         host = socket.gethostname()
+        scheme = "https" if settings.ssl_certfile and settings.ssl_keyfile else "http"
         txt = {
             "txtvers": "1",
             "qtotal": "1",
             "rp": "ipp/print",
-            "ty": caps.make_and_model,
-            "adminurl": f"http://{host}.local:{web_port}/",
+            "ty": devices.printer_name or caps.make_and_model,
+            "adminurl": f"{scheme}://{host}.local:{web_port}/",
             "priority": "0",
             "product": f"({caps.make_and_model})",
             "pdl": PDL,
@@ -74,7 +77,8 @@ class MdnsAnnouncer:
             "URF": "none",
         }
         self._announcer.register(
-            SERVICE_TYPE, caps.printer_name, ipp_port, txt, f"{host}.local.", subtypes=[AIRPRINT_SUBTYPE],
+            SERVICE_TYPE, devices.printer_name or caps.printer_name, ipp_port, txt, f"{host}.local.",
+            subtypes=[AIRPRINT_SUBTYPE],
         )
 
     def stop(self) -> None:

@@ -13,6 +13,7 @@ class JobStatus(str, Enum):
 
 class PrinterOut(BaseModel):
     name: str
+    display_name: str = ""
     is_default: bool
 
 

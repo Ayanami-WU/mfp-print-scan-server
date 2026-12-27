@@ -1,5 +1,15 @@
 # 🖨️ MFP Print & Scan Server
 
+## MFP LAN · Ayanami edition
+
+[中文安装说明](README.zh-CN.md) · [Windows x64 installer](https://github.com/Ayanami-WU/mfp-print-scan-server/releases/tag/v0.2.0) · [Build from source](packaging/lan/BUILD.md)
+
+<img alt="Printer" src="app/device_art/printer.png" width="124"> <img alt="Scanner" src="app/device_art/scanner.png" width="124">
+
+This community fork of [Bogdan Shatik’s MFP Print & Scan Server](https://github.com/bogdik/mfp-print-scan-server) adds independent printer and scanner names, built-in and custom PNG device icons, monochrome capability detection, and a Chinese desktop settings app. The Windows package installs alongside the original application and can restore its scheduled task on removal. The first build is unsigned and awaits physical Windows printer and scanner verification. Hardware reports below are from the upstream project.
+
+---
+
 **English** · [Русский](README.ru.md)
 
 A small self-hosted web server that turns a USB printer/scanner (MFP, multifunction unit) into a network device for your home or small office:

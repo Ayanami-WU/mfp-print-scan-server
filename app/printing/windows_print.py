@@ -7,6 +7,7 @@ from .base import (
     MediaInfo, OptionChoice, PrintBackend, PrinterInfo, PrinterOption, PrinterStatus, PrintError, PrintResult,
 )
 from ..i18n import t
+from ..devices import devices
 from . import media_constraints
 from .convert import to_pdf
 from .maintenance import TEST_PAGE, MaintenanceAction, actions_for, raw_command
@@ -26,6 +27,7 @@ DM_MEDIATYPE = 0x02000000
 # dmColor
 DMCOLOR_MONOCHROME = 1
 DMCOLOR_COLOR = 2
+DC_COLORDEVICE = 32  # wingdi.h, DeviceCapabilitiesW
 
 # dmDuplex
 DMDUP_SIMPLEX = 1
@@ -115,13 +117,48 @@ class WindowsPrintBackend(PrintBackend):
             printers.append(PrinterInfo(name=name, is_default=(name == default)))
         return printers
 
+    def supports_color(self, printer_name: str) -> bool:
+        """Check output hardware, never the current job/default DEVMODE.Color.
+
+        Some pywin32 versions lack a DC_COLORDEVICE case, so use the Unicode
+        Winspool entry point directly. An unavailable capability is not proof
+        of colour support. The local override is scoped to one queue.
+        """
+        import ctypes
+        import win32print
+
+        override = devices.color_override(printer_name)
+        if override is not None:
+            return override
+        try:
+            handle = win32print.OpenPrinter(printer_name)
+            try:
+                info = win32print.GetPrinter(handle, 2)
+            finally:
+                win32print.ClosePrinter(handle)
+            driver = "".join((info.get("pDriverName") or "").casefold().split())
+            if driver in {"delim2020w", "得力m2020w"}:
+                return False
+            query = ctypes.WinDLL("winspool.drv").DeviceCapabilitiesW
+            query.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_ushort,
+                              ctypes.c_void_p, ctypes.c_void_p]
+            query.restype = ctypes.c_int
+            result = query(printer_name, info.get("pPortName"), DC_COLORDEVICE, None, None)
+            if result in (0, 1):
+                return result == 1
+        except Exception:
+            logger.debug("Cannot read DC_COLORDEVICE for %r", printer_name, exc_info=True)
+        logger.warning("Unknown colour capability for %r; using monochrome", printer_name)
+        return False
+
     def list_options(self, printer_name: str) -> list[PrinterOption]:
         import win32con
         import win32print
 
+        color = self.supports_color(printer_name)
         options = [
             _option(QUALITY_KEY, QUALITY_CHOICES, "normal"),
-            _option(COLOR_KEY, COLOR_CHOICES, "color"),
+            _option(COLOR_KEY, COLOR_CHOICES if color else ("mono",), "color" if color else "mono"),
         ]
 
         try:
@@ -190,6 +227,9 @@ class WindowsPrintBackend(PrintBackend):
 
         target = printer_name or win32print.GetDefaultPrinter()
         options, note = self._fix_media(target, dict(options or {}))
+        if not self.supports_color(target):
+            options[COLOR_KEY] = "mono"
+        mono = options.get(COLOR_KEY) == "mono"
 
         suffix = file_path.suffix.lower()
         # Office documents / text: LibreOffice → PDF when it's installed, so
@@ -198,13 +238,13 @@ class WindowsPrintBackend(PrintBackend):
         pdf = file_path if suffix == ".pdf" else to_pdf(file_path)
         if pdf is not None:
             with PDFIUM_LOCK:
-                job_id = self._print_direct(file_path, target, copies, options, lambda: self._pdf_pages(pdf), scaling)
+                job_id = self._print_direct(file_path, target, copies, options, lambda: self._pdf_pages(pdf, mono), scaling)
             return PrintResult(note=note, job_id=str(job_id) if job_id else None)
         if suffix in IMAGE_EXTENSIONS:
-            job_id = self._print_direct(file_path, target, copies, options, lambda: self._image_pages(file_path), scaling)
+            job_id = self._print_direct(file_path, target, copies, options, lambda: self._image_pages(file_path, mono), scaling)
             return PrintResult(note=note, job_id=str(job_id) if job_id else None)
         if suffix == ".pwg":
-            job_id = self._print_direct(file_path, target, copies, options, lambda: self._raster_pages(file_path), scaling)
+            job_id = self._print_direct(file_path, target, copies, options, lambda: self._raster_pages(file_path, mono), scaling)
             return PrintResult(note=note, job_id=str(job_id) if job_id else None)
 
         if options:
@@ -356,7 +396,7 @@ class WindowsPrintBackend(PrintBackend):
         except Exception as exc:
             raise PrintError(t("err.open_printer", error=exc)) from exc
 
-    def _pdf_pages(self, file_path: Path):
+    def _pdf_pages(self, file_path: Path, mono=False):
         import ctypes
 
         import pypdfium2 as pdfium
@@ -372,7 +412,7 @@ class WindowsPrintBackend(PrintBackend):
                     pdfium_c.FPDF_RenderPage(
                         ctypes.c_void_p(hdc), page.raw, round(p.x), round(p.y), round(p.w), round(p.h),
                         1 if p.rotate else 0,
-                        pdfium_c.FPDF_ANNOT | pdfium_c.FPDF_PRINTING,
+                        pdfium_c.FPDF_ANNOT | pdfium_c.FPDF_PRINTING | (pdfium_c.FPDF_GRAYSCALE if mono else 0),
                     )
 
                 page_w, page_h = page.get_size()
@@ -381,16 +421,18 @@ class WindowsPrintBackend(PrintBackend):
         finally:
             pdf.close()
 
-    def _image_pages(self, file_path: Path):
-        yield from self._pil_pages(open_image(file_path))
+    def _image_pages(self, file_path: Path, mono=False):
+        image = open_image(file_path)
+        yield from self._pil_pages(image.convert("L").convert("RGB") if mono else image)
 
-    def _raster_pages(self, file_path: Path):
+    def _raster_pages(self, file_path: Path, mono=False):
         from PIL import Image, ImageWin
 
         from .pwg import iter_pages
 
         for page in iter_pages(file_path.read_bytes()):
-            img = page.to_image().convert("RGB")
+            img = page.to_image()
+            img = (img.convert("L") if mono else img).convert("RGB")
 
             def draw(hdc, p, img=img):
                 im = img.transpose(Image.Transpose.ROTATE_270) if p.rotate else img

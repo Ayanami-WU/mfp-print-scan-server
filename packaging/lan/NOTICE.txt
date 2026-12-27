@@ -1,0 +1,18 @@
+MFP LAN / Ayanami 0.2.0
+Independent community fork of MFP Print & Scan Server 0.1.0
+https://github.com/Ayanami-WU/mfp-print-scan-server
+Upstream project: https://github.com/bogdik/mfp-print-scan-server
+Copyright (c) 2026 Bogdan Shatik. The original MIT license is in LICENSE.
+The desktop controller, packaging code and modifications are released under the MIT license.
+
+This is an unofficial fan theme. The two illustrated device icons and the
+derived Windows icon were generated with OpenAI image generation. Character
+and trademark rights remain with their respective owners. No endorsement or
+affiliation with the printer vendor, Apple, Microsoft or the character rights
+holders is implied. Replace these assets with your own for other branding.
+
+The standalone runtime contains CPython (see runtime/LICENSE.txt) and third
+party libraries. License notices from installed wheels are in their respective
+.dist-info directories under runtime/Lib/site-packages. wheels.json lists
+the pinned artifacts and SHA-256 values. The .NET reference assemblies and
+the NSIS build tools are not installed on the target computer.

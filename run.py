@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uvicorn
 
-from app.config import hash_password, settings
+from app.config import ROOT, hash_password, settings
 
 HOST = "0.0.0.0"
 WEB_PORT = settings.port
@@ -89,7 +89,33 @@ async def serve_both():
                 "address won't find the scanner (AirScan/mDNS clients still will, on port %d). "
                 "Free the port or set escl_port = 0 in config.ini to silence this.", ESCL_PORT, WEB_PORT,
             )
-    await asyncio.gather(*(s.serve() for s in servers))
+    if os.environ.get("MFP_DESKTOP") != "1":
+        return await asyncio.gather(*(s.serve() for s in servers))
+
+    # Only the Windows desktop controller uses these local signals. No
+    # restart endpoint or additional network listener is exposed to clients.
+    signals = ROOT / "logs"
+    signals.mkdir(exist_ok=True)
+    marker = signals / "lan-ready.pid"
+    stop = signals / "lan-stop.request"
+    stop.unlink(missing_ok=True)
+    marker.unlink(missing_ok=True)
+    tasks = [asyncio.create_task(s.serve()) for s in servers]
+    try:
+        ready = False
+        while not any(t.done() for t in tasks):
+            if not ready and all(s.started for s in servers):
+                marker.write_text(str(os.getpid()), encoding="ascii")
+                ready = True
+            if stop.is_file():
+                stop.unlink(missing_ok=True)
+                break
+            await asyncio.sleep(0.3)
+    finally:
+        marker.unlink(missing_ok=True)
+        for server in servers:
+            server.should_exit = True
+        await asyncio.gather(*tasks)
 
 
 if __name__ == "__main__":

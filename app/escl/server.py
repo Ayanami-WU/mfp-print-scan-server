@@ -17,6 +17,7 @@ import uuid as uuid_mod
 from dataclasses import dataclass, field
 
 from ..config import settings
+from ..devices import devices
 from ..scanning.base import ScanBackend, ScanError, ScanParams, ScannerBusy
 from . import protocol
 
@@ -84,8 +85,8 @@ class EsclScanner:
         if configured:
             match = next((s for s in scanners if s.id == configured), None)
             if match:
-                return match.id, match.name
-        return scanners[0].id, scanners[0].name
+                return match.id, devices.scanner_name or match.name
+        return scanners[0].id, devices.scanner_name or scanners[0].name
 
     def target_scanner(self) -> str:
         return self.resolve()[0]
@@ -104,6 +105,7 @@ class EsclScanner:
         caps = self.backend.capabilities(scanner_id)
         return protocol.build_capabilities(
             make_and_model=name, uuid=str(self.uuid_for(scanner_id)), admin_url=admin_url, caps=caps,
+            icon_url=admin_url.rstrip("/") + devices.icon("scanner"),
         )
 
     def status_xml(self) -> bytes:

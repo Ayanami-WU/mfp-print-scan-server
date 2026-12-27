@@ -65,10 +65,10 @@
         <button type="button" id="quotas-close" class="ghost-button">{{ t('web.hide') }}</button>
       </div>
       {% endif %}
-      <h1>🖨️ {{ t('web.title') }}</h1>
+      <h1>{{ t('web.title') }}</h1>
       <nav class="tabs" role="tablist">
-        <button type="button" class="tab" role="tab" data-tab="print" aria-selected="true">{{ t('web.tab_print') }}</button>
-        <button type="button" class="tab" role="tab" data-tab="scan" aria-selected="false">{{ t('web.tab_scan') }}</button>
+        <button type="button" class="tab" role="tab" data-tab="print" aria-selected="true"><img class="device-glyph" src="{{ printer_icon }}" alt="">{{ t('web.tab_print') }}</button>
+        <button type="button" class="tab" role="tab" data-tab="scan" aria-selected="false"><img class="device-glyph" src="{{ scanner_icon }}" alt="">{{ t('web.tab_scan') }}</button>
       </nav>
     </header>
 

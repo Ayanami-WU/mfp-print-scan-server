@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..config import settings
+from ..devices import devices
 from ..i18n import t
 from ..models import JobOut, JobStatus
 from .. import quotas
@@ -183,7 +184,7 @@ class IppPrinter:
             finally:
                 win32print.ClosePrinter(handle)
 
-        configured = settings.ipp_printer
+        configured = settings.ipp_printer or devices.queue
         if configured:
             return configured
         candidates = [p.name for p in sorted(self.backend.list_printers(), key=lambda p: not p.is_default)]
@@ -245,7 +246,7 @@ class IppPrinter:
             media_default=media_default,
             media_types=media_types,
             media_type_default=media_type_default or (media_types[0][0] if media_types else None),
-            color="color" in options,
+            color="color" in options and any(c.value == "color" for c in options["color"].choices),
             duplex="duplex" in options,
         )
 
@@ -335,13 +336,15 @@ class IppPrinter:
         margins = lambda side: sorted({round(getattr(m.info, f"margin_{side}") * 100) for m in caps.media})
         resolutions = [(300, 300, 3), (600, 600, 3)]
         mfg, _, mdl = caps.make_and_model.partition(" ")
+        display_name = devices.printer_name or caps.printer_name
 
         attrs = [
             Attr(TAG_URI, "printer-uri-supported", [printer_uri]),
             Attr(TAG_KEYWORD, "uri-security-supported", ["none"]),
             Attr(TAG_KEYWORD, "uri-authentication-supported", ["basic" if settings.ipp_auth else "none"]),
-            Attr(TAG_NAME, "printer-name", [caps.printer_name]),
-            Attr(TAG_TEXT, "printer-info", [f"{caps.printer_name} (MFP Print & Scan Server)"]),
+            Attr(TAG_NAME, "printer-name", [display_name]),
+            Attr(TAG_TEXT, "printer-info", [display_name]),
+            Attr(TAG_URI, "printer-icons", devices.printer_icons(more_info_url)),
             Attr(TAG_TEXT, "printer-location", [socket.gethostname()]),
             Attr(TAG_TEXT, "printer-make-and-model", [caps.make_and_model]),
             Attr(TAG_URI, "printer-more-info", [more_info_url]),
@@ -391,13 +394,13 @@ class IppPrinter:
             Attr(TAG_KEYWORD, "output-bin-supported", ["face-up"]),
             Attr(TAG_BOOLEAN, "color-supported", [caps.color]),
             Attr(TAG_KEYWORD, "print-color-mode-default", ["color" if caps.color else "monochrome"]),
-            Attr(TAG_KEYWORD, "print-color-mode-supported", ["auto", "monochrome"] + (["color"] if caps.color else [])),
+            Attr(TAG_KEYWORD, "print-color-mode-supported", ["auto", "monochrome", "color"] if caps.color else ["monochrome"]),
             Attr(TAG_ENUM, "print-quality-default", [4]),
             Attr(TAG_ENUM, "print-quality-supported", [3, 4, 5]),
             Attr(TAG_RESOLUTION, "printer-resolution-default", [resolutions[0]]),
             Attr(TAG_RESOLUTION, "printer-resolution-supported", resolutions),
             Attr(TAG_RESOLUTION, "pwg-raster-document-resolution-supported", resolutions),
-            Attr(TAG_KEYWORD, "pwg-raster-document-type-supported", ["sgray_8", "srgb_8"]),
+            Attr(TAG_KEYWORD, "pwg-raster-document-type-supported", ["sgray_8", "srgb_8"] if caps.color else ["sgray_8"]),
             Attr(TAG_KEYWORD, "pwg-raster-document-sheet-back", ["normal"]),
             Attr(TAG_KEYWORD, "sides-default", ["one-sided"]),
             Attr(TAG_KEYWORD, "sides-supported", list(SIDES_TO_OPTION) if caps.duplex else ["one-sided"]),

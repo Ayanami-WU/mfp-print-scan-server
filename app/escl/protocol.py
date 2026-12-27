@@ -48,7 +48,7 @@ def _scan(tag: str) -> str:
     return f"{{{NS_SCAN}}}{tag}"
 
 
-def build_capabilities(*, make_and_model: str, uuid: str, admin_url: str, caps) -> bytes:
+def build_capabilities(*, make_and_model: str, uuid: str, admin_url: str, caps, icon_url: str = "") -> bytes:
     """`caps` is a scanning.base.ScannerCaps."""
     root = ET.Element(_scan("ScannerCapabilities"))
     ET.SubElement(root, _pwg("Version")).text = "2.0"
@@ -56,6 +56,8 @@ def build_capabilities(*, make_and_model: str, uuid: str, admin_url: str, caps) 
     ET.SubElement(root, _pwg("SerialNumber")).text = uuid[:8]
     ET.SubElement(root, _scan("UUID")).text = uuid
     ET.SubElement(root, _scan("AdminURI")).text = admin_url
+    if icon_url:
+        ET.SubElement(root, _scan("IconURI")).text = icon_url
 
     platen = ET.SubElement(root, _scan("Platen"))
     input_caps = ET.SubElement(platen, _scan("PlatenInputCaps"))
